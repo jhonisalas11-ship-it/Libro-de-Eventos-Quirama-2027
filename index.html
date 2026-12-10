@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Libro Digital de Eventos 2027 – Comfenalco Antioquia | Recinto Quirama</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="appShell" class="app-shell">
+    <!-- Encabezado Institucional -->
+    <header class="top-header">
+      <div class="brand-area">
+        <div class="logo-wrap">
+          <img src="assets/logo-comfenalco.png" alt="Comfenalco Antioquia" class="brand-logo" />
+        </div>
+        <div class="brand-titles">
+          <h1>Libro Digital de Eventos 2027</h1>
+          <p class="brand-subtitle">Comfenalco Antioquia &nbsp;|&nbsp; <strong>Recinto Quirama</strong> &nbsp;·&nbsp; 11 Salones Oficiales (01 Ene – 31 Dic 2027)</p>
+        </div>
+      </div>
+
+      <div class="header-actions">
+        <button type="button" id="btnUserModal" class="user-pill" title="Cambiar operador responsable para trazabilidad">
+          <span class="user-dot"></span>
+          <span>Operador: <strong id="activeUserDisplay">Coordinación Eventos Quirama</strong></span>
+          <span class="pill-edit">✎</span>
+        </button>
+
+        <button type="button" id="btnNewReservation" class="btn btn-primary">+ Nueva Reserva</button>
+        <button type="button" id="btnSalonsConfig" class="btn btn-outline">Configuración de Salones</button>
+        <button type="button" id="btnOpenExport" class="btn btn-outline">Exportar Libro</button>
+        <button type="button" id="btnOpenBackup" class="btn btn-outline">Respaldo JSON</button>
+      </div>
+    </header>
+
+    <!-- Selector Principal de Módulo: Libro Diario vs Resumen Semanal -->
+    <nav class="main-module-tabs" aria-label="Módulos principales">
+      <button type="button" class="module-tab active" data-module="book">
+        📖 Libro Diario (11 Salones)
+      </button>
+      <button type="button" class="module-tab" data-module="weekly">
+        📊 Resumen Semanal
+      </button>
+    </nav>
+
+    <!-- =================================================================== -->
+    <!-- MÓDULO 1: LIBRO DIARIO DE EVENTOS                                   -->
+    <!-- =================================================================== -->
+    <div id="moduleBookView">
+      <section class="controls-bar" aria-label="Navegación y filtros del libro diario">
+        <div class="months-strip" id="monthsStrip" role="tablist" aria-label="Meses del año 2027"></div>
+
+        <div class="toolbar-row">
+          <div class="date-nav-group">
+            <button type="button" id="btnPrevWeek" class="btn btn-sm btn-soft">◀ Semana anterior</button>
+            <div class="date-picker-wrap">
+              <label for="exactDateInput" class="sr-only">Fecha exacta 2027</label>
+              <input type="date" id="exactDateInput" min="2027-01-01" max="2027-12-31" value="2027-01-01" />
+            </div>
+            <button type="button" id="btnNextWeek" class="btn btn-sm btn-soft">Semana siguiente ▶</button>
+
+            <div class="view-switcher" role="group" aria-label="Modo de libro">
+              <button type="button" class="view-btn active" data-view="week">Semana</button>
+              <button type="button" class="view-btn" data-view="day">Día</button>
+            </div>
+          </div>
+
+          <div class="search-filter-group">
+            <div class="search-box">
+              <span class="search-icon" aria-hidden="true">🔍</span>
+              <input
+                type="text"
+                id="globalSearchInput"
+                placeholder="Buscar por Empresa, NIT/CC, Hércules, Zeus, Ejecutivo o Gestor..."
+                autocomplete="off"
+              />
+              <button type="button" id="btnClearSearch" class="clear-search-btn hidden" title="Limpiar búsqueda">✕</button>
+            </div>
+
+            <select id="filterSalon" aria-label="Filtrar por salón">
+              <option value="ALL">Todos los salones (11)</option>
+            </select>
+
+            <select id="filterEventType" aria-label="Filtrar por tipo de evento">
+              <option value="ALL">Todos los tipos</option>
+            </select>
+
+            <select id="filterStatus" aria-label="Filtrar por estado">
+              <option value="ALL">Todos los estados</option>
+              <option value="RESERVED">Solo Confirmados</option>
+              <option value="AVAILABLE">Solo Disponibles</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="globalSearchMatchesBar" class="search-matches-bar hidden"></div>
+      </section>
+
+      <section class="kpi-strip" id="kpiStrip" aria-label="Indicadores del período"></section>
+
+      <main class="book-main">
+        <div id="bookViewport" class="book-viewport" aria-live="polite"></div>
+      </main>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- MÓDULO 2: RESUMEN SEMANAL CONDENSADO DE EVENTOS CONFIRMADOS         -->
+    <!-- =================================================================== -->
+    <div id="moduleWeeklyView" class="hidden">
+      <section class="weekly-controls-bar" aria-label="Controles del Resumen Semanal">
+        <div class="weekly-nav-row">
+          <div class="weekly-selector-group">
+            <button type="button" id="btnWkPrev" class="btn btn-sm btn-soft">◀ Semana anterior</button>
+            <div class="wk-select-wrap">
+              <label for="weeklyWeekSelect">Semana 2027 (Lunes a Domingo):</label>
+              <select id="weeklyWeekSelect"></select>
+            </div>
+            <button type="button" id="btnWkNext" class="btn btn-sm btn-soft">Semana siguiente ▶</button>
+          </div>
+
+          <div class="weekly-export-group">
+            <button type="button" id="btnWkExportPdf" class="btn btn-sm btn-soft">
+              📄 Exportar Resumen Semanal a PDF
+            </button>
+            <button type="button" id="btnWkExportXlsx" class="btn btn-sm btn-primary">
+              📊 Exportar a Excel (.xlsx)
+            </button>
+            <button type="button" id="btnWkCopyText" class="btn btn-sm btn-outline">
+              📋 Copiar resumen en texto
+            </button>
+          </div>
+        </div>
+
+        <div class="weekly-filters-row">
+          <div class="wk-filter-item">
+            <label for="wkFilterSalon">Salón:</label>
+            <select id="wkFilterSalon"><option value="ALL">Todos los salones</option></select>
+          </div>
+          <div class="wk-filter-item">
+            <label for="wkFilterGestor">Gestor:</label>
+            <select id="wkFilterGestor"><option value="ALL">Todos los gestores</option></select>
+          </div>
+          <div class="wk-filter-item">
+            <label for="wkFilterType">Tipo de Evento:</label>
+            <select id="wkFilterType"><option value="ALL">Todos los tipos</option></select>
+          </div>
+          <button type="button" id="btnWkResetFilters" class="btn btn-xs btn-soft">Limpiar filtros</button>
+        </div>
+      </section>
+
+      <!-- Tarjetas KPI y Consolidado Semanal A&B -->
+      <section id="weeklyKpisSection" class="weekly-kpis-section"></section>
+
+      <!-- Cuadrante Semanal Condensado (Espacios × Días) + Lista Detallada -->
+      <section class="weekly-table-section">
+        <div class="weekly-table-header">
+          <div>
+            <h2 id="weeklyTableTitle">Cuadrante Semanal Condensado</h2>
+            <p id="weeklyTableSubtitle" class="modal-subtitle">Haga clic en cualquier celda para ver/editar una reserva o programar una nueva.</p>
+          </div>
+          <div class="view-switcher" role="group" aria-label="Formato de resumen semanal">
+            <button type="button" class="wk-view-btn active" data-wk-view="matrix">Cuadrante Matriz</button>
+            <button type="button" class="wk-view-btn" data-wk-view="list">Lista Detallada</button>
+          </div>
+        </div>
+
+        <div id="weeklyMatrixWrap" class="weekly-matrix-wrap"></div>
+
+        <div id="weeklyListWrap" class="weekly-table-wrap hidden">
+          <table class="weekly-table" id="weeklyCondensedTable">
+            <thead>
+              <tr>
+                <th>Fecha</th>
+                <th>Salón</th>
+                <th>Empresa</th>
+                <th>PAX</th>
+                <th>Acomodación</th>
+                <th>Tipo</th>
+                <th>Servicios (A&amp;B / Aloj / AV)</th>
+                <th>Hércules / Zeus</th>
+                <th>Gestor</th>
+                <th>Observaciones clave</th>
+              </tr>
+            </thead>
+            <tbody id="weeklyTableBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- Área dedicada para impresión PDF -->
+  <div id="printSection" class="print-section" aria-hidden="true"></div>
+
+  <!-- Toast -->
+  <div id="toastContainer" class="toast-container" aria-live="assertive"></div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 1: CREAR / EDITAR RESERVA (23 CAMPOS + VALIDACIÓN ESTRICTA)       -->
+  <!-- ======================================================================= -->
+  <div id="reservationModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="resModalTitle">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <div>
+          <h2 id="resModalTitle">Nueva Reserva – Libro de Eventos 2027</h2>
+          <p id="resModalSubtitle" class="modal-subtitle">Los campos marcados con <span class="req">*</span> son obligatorios (Contacto, Teléfono contacto, Oferta N°, Hércules Ticket y Reserva Zeus son opcionales).</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="reservationModal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <form id="reservationForm" novalidate class="modal-body">
+        <div id="validationSummaryBanner" class="validation-banner hidden" role="alert">
+          <div class="validation-banner-title">
+            <span>⛔</span>
+            <strong id="validationBannerHeading">Guardado bloqueado. Corrija los siguientes campos:</strong>
+          </div>
+          <ul id="validationErrorList" class="validation-error-list"></ul>
+        </div>
+
+        <div class="slot-selector-bar">
+          <div class="form-field" data-field-wrapper="date">
+            <label for="field_date">FECHA DEL EVENTO (2027) <span class="req">*</span></label>
+            <input type="date" id="field_date" name="date" min="2027-01-01" max="2027-12-31" required />
+            <div class="field-hint" id="dateHumanLabel"></div>
+            <div class="field-error" id="error_date"></div>
+          </div>
+
+          <div class="form-field" data-field-wrapper="salonId">
+            <label for="field_salonId">SALÓN OFICIAL DE RECINTO QUIRAMA <span class="req">*</span></label>
+            <select id="field_salonId" name="salonId" required></select>
+            <div class="field-hint" id="salonCapacityHint"></div>
+            <div class="field-error" id="error_salonId"></div>
+          </div>
+
+          <div class="slot-availability-box" id="slotAvailabilityBox">
+            <span class="slot-status-badge" id="modalSlotStatusBadge">Verificando disponibilidad...</span>
+            <div id="accommodationVisualPreview" class="accom-visual-preview hidden"></div>
+          </div>
+        </div>
+
+        <div class="form-three-cols" id="dynamicThreeColsContainer"></div>
+
+        <div class="obs-form-section">
+          <div class="obs-form-header">
+            <label for="field_observaciones">
+              23. OBSERVACIONES <span class="req">*</span>
+              <span class="obs-rule-note">(Montaje, picadas, bebidas o logística. Si no hay notas, escriba <strong>SIN OBSERVACIONES</strong>)</span>
+            </label>
+            <button type="button" id="btnFillNoObs" class="btn btn-xs btn-soft">Escribir "SIN OBSERVACIONES"</button>
+          </div>
+          <div class="form-field" data-field-wrapper="observaciones">
+            <textarea
+              id="field_observaciones"
+              name="observaciones"
+              rows="3"
+              placeholder='Describa montaje, picadas, bebidas, logística o escriba "SIN OBSERVACIONES"...'
+            ></textarea>
+            <div class="field-error" id="error_observaciones"></div>
+          </div>
+        </div>
+
+        <div id="traceabilityPanel" class="traceability-panel hidden">
+          <h4>Trazabilidad y Auditoría de Cambios</h4>
+          <div id="traceabilityContent" class="traceability-content"></div>
+        </div>
+
+        <div class="modal-footer">
+          <div class="footer-left-actions">
+            <button type="button" id="btnDeleteReservation" class="btn btn-danger hidden">Eliminar Reserva</button>
+          </div>
+          <div class="footer-right-actions">
+            <button type="button" class="btn btn-outline" data-close-modal="reservationModal">Cancelar</button>
+            <button type="submit" id="btnSaveReservation" class="btn btn-primary">Guardar Reserva</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 2: CONFIGURACIÓN DE SALONES Y AFOROS POR ACOMODACIÓN              -->
+  <!-- ======================================================================= -->
+  <div id="salonsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="salonsModalTitle">
+    <div class="modal-dialog modal-xl">
+      <div class="modal-header">
+        <div>
+          <h2 id="salonsModalTitle">Configuración de Salones y Aforos – Recinto Quirama</h2>
+          <p class="modal-subtitle">Edite los aforos máximos por acomodación (deje en blanco o 0 si la acomodación no aplica). Los salones marcados como configurables (CARPA, SALA VENEZUELA, COMEDOR PRINCIPAL, CAPILLA) pueden ajustarse según montaje.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="salonsModal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="salons-table-wrap">
+          <table class="config-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Salón / Espacio Oficial</th>
+                <th>Tipo Teatro</th>
+                <th>Tipo Aula</th>
+                <th>Tipo U</th>
+                <th>Montaje Especial</th>
+                <th>Visible</th>
+                <th>Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="salonsTableBody"></tbody>
+          </table>
+        </div>
+
+        <form id="addSalonForm" class="add-salon-form">
+          <div class="form-field">
+            <label for="newSalonName">Agregar salón adicional</label>
+            <input type="text" id="newSalonName" placeholder="Ej. TERRAZA QUIRAMA" required />
+          </div>
+          <div class="form-field">
+            <label for="newSalonTeatro">Teatro</label>
+            <input type="number" id="newSalonTeatro" min="0" placeholder="0" />
+          </div>
+          <div class="form-field">
+            <label for="newSalonAula">Aula</label>
+            <input type="number" id="newSalonAula" min="0" placeholder="0" />
+          </div>
+          <div class="form-field">
+            <label for="newSalonU">Tipo U</label>
+            <input type="number" id="newSalonU" min="0" placeholder="0" />
+          </div>
+          <div class="form-field">
+            <label for="newSalonEspecial">Especial</label>
+            <input type="number" id="newSalonEspecial" min="1" placeholder="Ej. 80" required />
+          </div>
+          <button type="submit" class="btn btn-primary">+ Agregar</button>
+        </form>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" id="btnRestoreDefaultSalons">Restaurar 11 salones oficiales</button>
+        <button type="button" class="btn btn-primary" data-close-modal="salonsModal">Listo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 3: EXPORTAR LIBRO DIARIO (EXCEL / PDF)                            -->
+  <!-- ======================================================================= -->
+  <div id="exportModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="exportModalTitle">
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <div>
+          <h2 id="exportModalTitle">Exportar Libro Diario 2027</h2>
+          <p class="modal-subtitle">Conserva el formato tabular original del libro (encabezados verdes, salones durazno y franja de observaciones).</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="exportModal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="form-field">
+          <label for="exportScopeSelect">Rango de fechas a exportar</label>
+          <select id="exportScopeSelect">
+            <option value="day">Día seleccionado</option>
+            <option value="week" selected>Semana actual visible</option>
+            <option value="month">Mes completo seleccionado</option>
+          </select>
+        </div>
+
+        <div class="form-field checkbox-field">
+          <label>
+            <input type="checkbox" id="exportApplyActiveFilters" checked />
+            <span>Aplicar los filtros activos actuales (búsqueda, salón, tipo y estado)</span>
+          </label>
+        </div>
+
+        <div id="exportPreviewInfo" class="export-preview-info"></div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="exportModal">Cerrar</button>
+        <button type="button" id="btnExportPdf" class="btn btn-soft">Exportar / Imprimir PDF</button>
+        <button type="button" id="btnExportXlsx" class="btn btn-primary">Descargar Excel (.xlsx)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 4: RESPALDO JSON                                                  -->
+  <!-- ======================================================================= -->
+  <div id="backupModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="backupModalTitle">
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <div>
+          <h2 id="backupModalTitle">Respaldo y Restauración de Datos (JSON)</h2>
+          <p class="modal-subtitle">Persistencia automática en LocalStorage. Descargue copias de seguridad periódicas en formato JSON.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="backupModal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="modal-body backup-body">
+        <div class="backup-card">
+          <h4>Descargar copia de seguridad</h4>
+          <p>Descarga un archivo <code>.json</code> con los 11 salones configurados y todas las reservas del año 2027.</p>
+          <button type="button" id="btnDownloadJson" class="btn btn-primary">Descargar Respaldo JSON</button>
+        </div>
+
+        <div class="backup-card">
+          <h4>Importar respaldo desde archivo JSON</h4>
+          <p>Carga un archivo de respaldo previamente exportado.</p>
+          <input type="file" id="jsonFileInput" accept=".json,application/json" />
+        </div>
+
+        <div class="backup-card backup-danger">
+          <h4>Restaurar datos de ejemplo (Primera semana de enero 2027)</h4>
+          <p>Reinicia el libro con los 11 salones oficiales y las 5 reservas de demostración en enero de 2027.</p>
+          <button type="button" id="btnResetSeed" class="btn btn-danger">Restaurar Datos de Ejemplo</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="backupModal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ======================================================================= -->
+  <!-- MODAL 5: USUARIO / OPERADOR ACTIVO                                      -->
+  <!-- ======================================================================= -->
+  <div id="userModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="userModalTitle">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <div>
+          <h2 id="userModalTitle">Usuario Responsable</h2>
+          <p class="modal-subtitle">Este nombre quedará registrado automáticamente en cada reserva confirmada o modificada.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="userModal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <form id="userForm" class="modal-body">
+        <div class="form-field">
+          <label for="activeUserInput">Nombre completo del operador / gestor</label>
+          <input type="text" id="activeUserInput" required placeholder="Ej. Laura Cristina Vélez" />
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline" data-close-modal="userModal">Cancelar</button>
+          <button type="submit" class="btn btn-primary">Guardar Operador</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script defer src="js/data.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/validation.js"></script>
+  <script defer src="js/export.js"></script>
+  <script defer src="js/app.js"></script>
+</body>
+</html>
