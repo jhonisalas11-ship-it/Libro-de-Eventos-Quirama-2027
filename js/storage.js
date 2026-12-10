@@ -1,7 +1,6 @@
 /**
- * Capa de persistencia local (LocalStorage) preparada para futura conexión a BD/API.
- * Gestiona los 11 salones oficiales con aforos por acomodación, reservas de 23 campos,
- * usuario activo y copias de seguridad JSON.
+ * Capa de persistencia híbrida (LocalStorage + Firebase Cloud Firestore).
+ * Sincroniza los 11 salones oficiales y las reservas en la nube en tiempo real.
  */
 (function (global) {
   'use strict';
@@ -13,6 +12,89 @@
   };
 
   const DEFAULT_USER = 'Coordinación Eventos Quirama';
+
+  // --- Configuración de Firebase (Libro de Evento QUIRAMA 2027) ---
+  const firebaseConfig = {
+    apiKey: "AIzaSyBPMYzkW1PsOhVMt4oAmXRe33YVXxHkfYQ",
+    authDomain: "libro-de-evento-quirama-2027.firebaseapp.com",
+    projectId: "libro-de-evento-quirama-2027",
+    storageBucket: "libro-de-evento-quirama-2027.firebasestorage.app",
+    messagingSenderId: "248344240114",
+    appId: "1:248344240114:web:a0f86a37a4990367e4556b",
+    measurementId: "G-6FFPKE2RZX"
+  };
+
+  let db = null;
+  let docRef = null;
+
+  if (global.firebase && typeof global.firebase.initializeApp === 'function') {
+    try {
+      if (!global.firebase.apps.length) {
+        global.firebase.initializeApp(firebaseConfig);
+      }
+      db = global.firebase.firestore();
+      docRef = db.collection('libro_eventos_2027').doc('estado_actual');
+      iniciarSincronizacionNube();
+    } catch (err) {
+      console.error('Error inicializando Firebase:', err);
+    }
+  }
+
+  function iniciarSincronizacionNube() {
+    if (!docRef) return;
+
+    docRef.onSnapshot(
+      (doc) => {
+        if (!doc.exists) {
+          // Primera vez en la nube: subimos los datos actuales
+          const salons = loadSalons();
+          const reservations = loadReservations();
+          guardarEnNube({ salons, reservations });
+          return;
+        }
+
+        const remote = doc.data();
+        let huboCambios = false;
+
+        if (Array.isArray(remote.salons) && remote.salons.length > 0) {
+          const remoteStr = JSON.stringify(remote.salons);
+          if (localStorage.getItem(STORAGE_KEYS.SALONS) !== remoteStr) {
+            localStorage.setItem(STORAGE_KEYS.SALONS, remoteStr);
+            huboCambios = true;
+          }
+        }
+
+        if (Array.isArray(remote.reservations)) {
+          const remoteStr = JSON.stringify(remote.reservations);
+          if (localStorage.getItem(STORAGE_KEYS.RESERVATIONS) !== remoteStr) {
+            localStorage.setItem(STORAGE_KEYS.RESERVATIONS, remoteStr);
+            huboCambios = true;
+          }
+        }
+
+        // Si llegaron cambios de otro usuario, recargamos para mostrarlos
+        if (huboCambios) {
+          global.location.reload();
+        }
+      },
+      (err) => {
+        console.warn('Error escuchando cambios en Firestore:', err);
+      }
+    );
+  }
+
+  function guardarEnNube(parcial) {
+    if (!docRef) return;
+    docRef
+      .set(
+        {
+          ...parcial,
+          updatedAt: new Date().toISOString()
+        },
+        { merge: true }
+      )
+      .catch((err) => console.error('Error guardando en Firestore:', err));
+  }
 
   function clone(obj) {
     return JSON.parse(JSON.stringify(obj));
@@ -31,12 +113,13 @@
       console.warn('Error leyendo salones de LocalStorage:', err);
     }
     const defaults = clone(global.QuiramaData.DEFAULT_SALONS);
-    saveSalons(defaults);
+    localStorage.setItem(STORAGE_KEYS.SALONS, JSON.stringify(defaults));
     return defaults;
   }
 
   function saveSalons(salons) {
     localStorage.setItem(STORAGE_KEYS.SALONS, JSON.stringify(salons));
+    guardarEnNube({ salons });
   }
 
   function loadReservations() {
@@ -65,12 +148,13 @@
       console.warn('Error leyendo reservas de LocalStorage:', err);
     }
     const seed = global.QuiramaData.createSeedReservations();
-    saveReservations(seed);
+    localStorage.setItem(STORAGE_KEYS.RESERVATIONS, JSON.stringify(seed));
     return seed;
   }
 
   function saveReservations(reservations) {
     localStorage.setItem(STORAGE_KEYS.RESERVATIONS, JSON.stringify(reservations));
+    guardarEnNube({ reservations });
   }
 
   function loadActiveUser() {
