@@ -1,6 +1,6 @@
 /**
  * Capa de persistencia híbrida (LocalStorage + Firebase Cloud Firestore).
- * Sincroniza los 11 salones oficiales y las reservas en la nube en tiempo real.
+ * Sincroniza los 11 salones oficiales y las reservas en la nube sin bucles de recarga.
  */
 (function (global) {
   'use strict';
@@ -8,7 +8,8 @@
   const STORAGE_KEYS = {
     RESERVATIONS: 'quirama_libro_2027_reservations_v2',
     SALONS: 'quirama_libro_2027_salons_v2',
-    ACTIVE_USER: 'quirama_libro_2027_active_user_v2'
+    ACTIVE_USER: 'quirama_libro_2027_active_user_v2',
+    LAST_SYNC: 'quirama_libro_2027_last_sync_v2'
   };
 
   const DEFAULT_USER = 'Coordinación Eventos Quirama';
@@ -46,7 +47,6 @@
     docRef.onSnapshot(
       (doc) => {
         if (!doc.exists) {
-          // Primera vez en la nube: subimos los datos actuales
           const salons = loadSalons();
           const reservations = loadReservations();
           guardarEnNube({ salons, reservations });
@@ -54,28 +54,27 @@
         }
 
         const remote = doc.data();
-        let huboCambios = false;
+        const remoteUpdatedAt = remote.updatedAt || '';
+        const localUpdatedAt = localStorage.getItem(STORAGE_KEYS.LAST_SYNC) || '';
+
+        // Si ya tenemos esta misma versión, detenemos el proceso para evitar recargas
+        if (remoteUpdatedAt && remoteUpdatedAt === localUpdatedAt) {
+          return;
+        }
 
         if (Array.isArray(remote.salons) && remote.salons.length > 0) {
-          const remoteStr = JSON.stringify(remote.salons);
-          if (localStorage.getItem(STORAGE_KEYS.SALONS) !== remoteStr) {
-            localStorage.setItem(STORAGE_KEYS.SALONS, remoteStr);
-            huboCambios = true;
-          }
+          localStorage.setItem(STORAGE_KEYS.SALONS, JSON.stringify(remote.salons));
         }
 
         if (Array.isArray(remote.reservations)) {
-          const remoteStr = JSON.stringify(remote.reservations);
-          if (localStorage.getItem(STORAGE_KEYS.RESERVATIONS) !== remoteStr) {
-            localStorage.setItem(STORAGE_KEYS.RESERVATIONS, remoteStr);
-            huboCambios = true;
-          }
+          localStorage.setItem(STORAGE_KEYS.RESERVATIONS, JSON.stringify(remote.reservations));
         }
 
-        // Si llegaron cambios de otro usuario, recargamos para mostrarlos
-        if (huboCambios) {
-          global.location.reload();
+        if (remoteUpdatedAt) {
+          localStorage.setItem(STORAGE_KEYS.LAST_SYNC, remoteUpdatedAt);
         }
+
+        global.location.reload();
       },
       (err) => {
         console.warn('Error escuchando cambios en Firestore:', err);
@@ -85,11 +84,13 @@
 
   function guardarEnNube(parcial) {
     if (!docRef) return;
+    const now = new Date().toISOString();
+    localStorage.setItem(STORAGE_KEYS.LAST_SYNC, now);
     docRef
       .set(
         {
           ...parcial,
-          updatedAt: new Date().toISOString()
+          updatedAt: now
         },
         { merge: true }
       )
