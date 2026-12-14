@@ -14,8 +14,14 @@ Aplicación web interactiva para programar, controlar y consolidar las reservas 
   - Cuadrante matricial (`ESPACIOS` × `Días`) con total diario de PAX y vista alternativa de lista detallada.
   - Indicadores semanales (eventos confirmados, PAX acumulados, % ocupación de los 11 salones y consolidado A&B / alojamiento).
   - Exportación a **Excel (.xlsx)** nativo con estilos, **PDF** horizontal y copia en texto para WhatsApp o correo.
-- **Persistencia local y respaldos**: Guardado automático en `LocalStorage` y exportación/importación en formato JSON.
+- **Persistencia local y sincronización con OneDrive**:
+  - Guardado automático en `LocalStorage` y exportación/importación en formato JSON.
+  - Conector integrado **OneDrive (File System Access API)** para vincular un archivo `.json` dentro de una carpeta compartida de OneDrive - Comfenalco Antioquia, con autoguardado al confirmar/editar/eliminar reservas y detección periódica de cambios (requiere abrir la página por `https://` desde GitHub Pages o `http://localhost`).
 
-## Uso
+## Uso y sincronización con OneDrive (GitHub Pages)
 
-Abrir `index.html` directamente en Microsoft Edge o Google Chrome (no requiere servidor ni instalación de dependencias).
+1. Activar **GitHub Pages** en este repositorio (**Settings → Pages → Source: `main` / `/ (root)`**).
+2. Abrir `https://jhonisalas11-ship-it.github.io/Libro-de-Eventos-Quirama-2027/` en **Microsoft Edge** o **Google Chrome**.
+3. Hacer clic en **OneDrive: Sin conectar** en la barra superior:
+   - El primer coordinador usa **Crear archivo nuevo en OneDrive** y lo guarda dentro de la carpeta compartida de OneDrive.
+   - Los demás coordinadores usan **Vincular archivo existente de OneDrive** apuntando a ese mismo archivo `.json`.

@@ -21,6 +21,14 @@
       </div>
 
       <div class="header-actions">
+        <button type="button" id="btnOneDriveSync" class="onedrive-pill state-disconnected" title="Configurar sincronización automática con archivo en OneDrive">
+          <span class="od-dot"></span>
+          <span id="oneDrivePillText">OneDrive: Sin conectar</span>
+        </button>
+        <button type="button" id="btnOneDriveQuickPull" class="btn btn-xs btn-soft hidden" title="Traer últimos cambios desde el archivo OneDrive">
+          ↻ Sincronizar
+        </button>
+
         <button type="button" id="btnUserModal" class="user-pill" title="Cambiar operador responsable para trazabilidad">
           <span class="user-dot"></span>
           <span>Operador: <strong id="activeUserDisplay">Coordinación Eventos Quirama</strong></span>
@@ -447,10 +455,64 @@
       </form>
     </div>
   </div>
+<!-- ======================================================================= -->
+  <!-- MODAL 6: SINCRONIZACIÓN AUTOMÁTICA CON ONEDRIVE                         -->
+  <!-- ======================================================================= -->
+  <div id="oneDriveModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="oneDriveModalTitle">
+    <div class="modal-dialog modal-md">
+      <div class="modal-header">
+        <div>
+          <h2 id="oneDriveModalTitle">Sincronización Automática con OneDrive</h2>
+          <p class="modal-subtitle">Vincula un archivo JSON compartido en tu carpeta de OneDrive - Comfenalco Antioquia para guardar y leer cambios automáticamente.</p>
+        </div>
+        <button type="button" class="modal-close" data-close-modal="oneDriveModal" aria-label="Cerrar">✕</button>
+      </div>
+
+      <div class="modal-body backup-body">
+        <div id="oneDriveSupportNotice" class="od-warning-box hidden"></div>
+
+        <div id="oneDriveStatusCard" class="od-status-card">
+          <div><strong>Estado:</strong> <span id="odModalStatusText">Sin conectar</span></div>
+          <div><strong>Archivo vinculado:</strong> <span id="odModalFileName">Ninguno</span></div>
+          <div><strong>Última sincronización:</strong> <span id="odModalLastSync">—</span></div>
+        </div>
+
+        <div id="odReconnectBox" class="backup-card od-reconnect-box hidden">
+          <h4>Archivo de OneDrive recordado en este navegador</h4>
+          <p>Haga clic para autorizar de nuevo la lectura y escritura automática sobre <strong id="odSavedFileLabel"></strong>.</p>
+          <button type="button" id="btnOdReconnect" class="btn btn-primary">Reconectar archivo OneDrive</button>
+        </div>
+
+        <div class="backup-card">
+          <h4>1. Primera vez (un solo coordinador)</h4>
+          <p>Crea el archivo maestro <code>Datos-Libro-Eventos-2027-Quirama.json</code> dentro de la carpeta compartida de OneDrive con los datos actuales.</p>
+          <button type="button" id="btnOdCreateFile" class="btn btn-primary">Crear archivo nuevo en OneDrive</button>
+        </div>
+
+        <div class="backup-card">
+          <h4>2. Conectar equipo al archivo compartido</h4>
+          <p>Selecciona el archivo <code>.json</code> ya existente en tu carpeta sincronizada de OneDrive para cargar y guardar cambios automáticamente.</p>
+          <button type="button" id="btnOdLinkFile" class="btn btn-outline">Vincular archivo existente de OneDrive</button>
+        </div>
+
+        <div id="odConnectedActions" class="od-connected-actions hidden">
+          <button type="button" id="btnOdPullNow" class="btn btn-soft">↻ Leer cambios de OneDrive</button>
+          <button type="button" id="btnOdPushNow" class="btn btn-primary">↑ Guardar copia ahora en OneDrive</button>
+          <button type="button" id="btnOdDisconnect" class="btn btn-danger">Desconectar</button>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-outline" data-close-modal="oneDriveModal">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
   <script defer src="js/data.js"></script>
   <script defer src="js/storage.js"></script>
+  <script defer src="js/onedrive.js"></script>
   <script defer src="js/validation.js"></script>
   <script defer src="js/export.js"></script>
   <script defer src="js/app.js"></script>

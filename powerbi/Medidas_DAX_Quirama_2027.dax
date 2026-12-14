@@ -1,0 +1,94 @@
+// =============================================================================
+// MEDIDAS DAX - LIBRO DIGITAL DE EVENTOS 2027 | RECINTO QUIRAMA
+// =============================================================================
+
+Eventos Confirmados =
+COUNTROWS ( Reservas )
+
+Total PAX =
+SUM ( Reservas[CANTIDAD_PAX] )
+
+Dias Visibles =
+COUNTROWS ( Calendario_2027 )
+
+Salones Activos =
+CALCULATE ( COUNTROWS ( Salones ), Salones[ACTIVO] = "SÍ" )
+
+Bloques Totales =
+[Dias Visibles] * [Salones Activos]
+
+Bloques Disponibles =
+MAX ( 0, [Bloques Totales] - [Eventos Confirmados] )
+
+Ocupacion % =
+DIVIDE ( [Eventos Confirmados], [Bloques Totales], 0 )
+
+// --- Consolidado A&B, Audiovisual y Alojamiento ---
+Desayunos Eventos =
+CALCULATE ( [Eventos Confirmados], Reservas[DESAYUNO] = "SÍ" )
+
+Desayunos PAX =
+CALCULATE ( [Total PAX], Reservas[DESAYUNO] = "SÍ" )
+
+Ref AM Eventos =
+CALCULATE ( [Eventos Confirmados], Reservas[REFRIGERIO_AM] = "SÍ" )
+
+Ref AM PAX =
+CALCULATE ( [Total PAX], Reservas[REFRIGERIO_AM] = "SÍ" )
+
+Almuerzos Eventos =
+CALCULATE ( [Eventos Confirmados], Reservas[ALMUERZO] = "SÍ" )
+
+Almuerzos PAX =
+CALCULATE ( [Total PAX], Reservas[ALMUERZO] = "SÍ" )
+
+Ref PM Eventos =
+CALCULATE ( [Eventos Confirmados], Reservas[REFRIGERIO_PM] = "SÍ" )
+
+Ref PM PAX =
+CALCULATE ( [Total PAX], Reservas[REFRIGERIO_PM] = "SÍ" )
+
+Cenas Eventos =
+CALCULATE ( [Eventos Confirmados], Reservas[CENA] = "SÍ" )
+
+Cenas PAX =
+CALCULATE ( [Total PAX], Reservas[CENA] = "SÍ" )
+
+Cafe Eventos =
+CALCULATE ( [Eventos Confirmados], Reservas[ESTACION_CAFE] = "SÍ" )
+
+Cafe PAX =
+CALCULATE ( [Total PAX], Reservas[ESTACION_CAFE] = "SÍ" )
+
+Alojamiento Eventos =
+CALCULATE ( [Eventos Confirmados], Reservas[ALOJAMIENTO] = "SÍ" )
+
+Alojamiento PAX =
+CALCULATE ( [Total PAX], Reservas[ALOJAMIENTO] = "SÍ" )
+
+// --- Celda para Cuadrante Matriz Semanal (ESPACIOS x Días) ---
+Celda Matriz Semanal =
+VAR Emp = UPPER ( SELECTEDVALUE ( Reservas[EMPRESA] ) )
+VAR Pax = SELECTEDVALUE ( Reservas[CANTIDAD_PAX] )
+VAR Srv = SELECTEDVALUE ( Reservas[SERVICIOS_MATRIZ] )
+RETURN
+IF (
+    ISBLANK ( Emp ),
+    BLANK (),
+    Emp & " (" & FORMAT ( Pax, "0" ) & " PAX)" & UNICHAR ( 10 ) & Srv
+)
+
+// --- Ficha completa de 23 campos para Tooltip o Tarjeta de Libro Diario ---
+Ficha Libro Diario =
+VAR Emp = SELECTEDVALUE ( Reservas[EMPRESA] )
+RETURN
+IF (
+    ISBLANK ( Emp ),
+    "DISPONIBLE",
+    "CONFIRMADA | " & Emp & " (" & SELECTEDVALUE ( Reservas[CANTIDAD_PAX] ) & " PAX)" &
+    UNICHAR ( 10 ) & "Acomodación: " & SELECTEDVALUE ( Reservas[ACOMODACION] ) & " | Tipo: " & SELECTEDVALUE ( Reservas[TIPO_EVENTO] ) &
+    UNICHAR ( 10 ) & "Gestor: " & SELECTEDVALUE ( Reservas[GESTOR] ) & " | Ejecutivo: " & SELECTEDVALUE ( Reservas[EJECUTIVO] ) &
+    UNICHAR ( 10 ) & "Hércules: " & SELECTEDVALUE ( Reservas[HERCULES_TICKET] ) & " | Zeus: " & SELECTEDVALUE ( Reservas[RESERVA_ZEUS] ) &
+    UNICHAR ( 10 ) & "Servicios: " & SELECTEDVALUE ( Reservas[SERVICIOS_LISTA] ) &
+    UNICHAR ( 10 ) & "Obs: " & SELECTEDVALUE ( Reservas[OBSERVACIONES] )
+)

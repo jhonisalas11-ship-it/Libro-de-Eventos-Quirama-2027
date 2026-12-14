@@ -7,6 +7,7 @@
 
   const Data = global.QuiramaData;
   const Storage = global.QuiramaStorage;
+  const OneDrive = global.QuiramaOneDrive;
   const Validation = global.QuiramaValidation;
   const Exporter = global.QuiramaExport;
 
@@ -30,6 +31,15 @@
       salonId: 'ALL',
       gestor: 'ALL',
       eventType: 'ALL'
+    },
+    oneDrive: {
+      status: 'disconnected', // 'disconnected' | 'reconnect' | 'connected' | 'error'
+      handle: null,
+      savedHandle: null,
+      fileName: '',
+      lastModified: 0,
+      lastSyncAt: null,
+      deletedIds: {}
     },
     editingId: null,
     hasAttemptedSubmit: false
@@ -1066,16 +1076,16 @@
     }
 
     Storage.saveReservations(state.reservations);
+    const savedId = state.editingId || (state.reservations[state.reservations.length - 1] && state.reservations[state.reservations.length - 1].id);
+    if (savedId && state.oneDrive.deletedIds[savedId]) {
+      delete state.oneDrive.deletedIds[savedId];
+    }
     state.selectedDate = normalizedData.date;
     state.selectedWeekNumber = Data.getWeekNumberForDate(normalizedData.date);
     document.getElementById('exactDateInput').value = state.selectedDate;
     closeModal('reservationModal');
-    renderFilterSelects();
-    if (state.activeModule === 'weekly') {
-      renderWeeklyModule();
-    } else {
-      renderBook();
-    }
+    refreshCurrentView();
+    syncPushToOneDrive(true);
   }
 
   function handleDeleteReservation() {
@@ -1087,16 +1097,275 @@
       return;
     }
 
+    state.oneDrive.deletedIds[existing.id] = new Date().toISOString();
     state.reservations = state.reservations.filter((r) => r.id !== state.editingId);
     Storage.saveReservations(state.reservations);
     closeModal('reservationModal');
+    refreshCurrentView();
+    showToast(`Reserva de ${existing.empresa} eliminada.`);
+    syncPushToOneDrive(true);
+  }
+
+  function refreshCurrentView() {
     renderFilterSelects();
     if (state.activeModule === 'weekly') {
       renderWeeklyModule();
     } else {
       renderBook();
     }
-    showToast(`Reserva de ${existing.empresa} eliminada.`);
+  }
+
+  /* =========================================================================
+   * SINCRONIZACIÓN AUTOMÁTICA CON ONEDRIVE (FILE SYSTEM ACCESS API)
+   * ========================================================================= */
+  function updateOneDriveUI() {
+    const pill = document.getElementById('btnOneDriveSync');
+    const pillText = document.getElementById('oneDrivePillText');
+    const quickPull = document.getElementById('btnOneDriveQuickPull');
+    const noticeBox = document.getElementById('oneDriveSupportNotice');
+    const statusText = document.getElementById('odModalStatusText');
+    const fileNameEl = document.getElementById('odModalFileName');
+    const lastSyncEl = document.getElementById('odModalLastSync');
+    const reconnectBox = document.getElementById('odReconnectBox');
+    const savedLabel = document.getElementById('odSavedFileLabel');
+    const connectedActions = document.getElementById('odConnectedActions');
+    const btnCreate = document.getElementById('btnOdCreateFile');
+    const btnLink = document.getElementById('btnOdLinkFile');
+
+    if (!OneDrive) return;
+    const support = OneDrive.isSupported();
+
+    pill.className = `onedrive-pill state-${state.oneDrive.status}`;
+    if (state.oneDrive.status === 'connected') {
+      pillText.textContent = `OneDrive: ${state.oneDrive.fileName || 'Conectado'}`;
+      quickPull.classList.remove('hidden');
+      statusText.textContent = 'Conectado y sincronizando automáticamente';
+      fileNameEl.textContent = state.oneDrive.fileName || 'Archivo vinculado';
+      lastSyncEl.textContent = state.oneDrive.lastSyncAt ? Data.formatTimestampSpanish(state.oneDrive.lastSyncAt) : 'Reciente';
+      reconnectBox.classList.add('hidden');
+      connectedActions.classList.remove('hidden');
+    } else if (state.oneDrive.status === 'reconnect') {
+      pillText.textContent = 'OneDrive: Reconectar';
+      quickPull.classList.add('hidden');
+      statusText.textContent = 'Esperando autorización para reconectar';
+      fileNameEl.textContent = (state.oneDrive.savedHandle && state.oneDrive.savedHandle.name) || 'Archivo recordado';
+      lastSyncEl.textContent = 'Pendiente de autorización';
+      savedLabel.textContent = fileNameEl.textContent;
+      reconnectBox.classList.remove('hidden');
+      connectedActions.classList.add('hidden');
+    } else if (state.oneDrive.status === 'error') {
+      pillText.textContent = 'OneDrive: Revisar';
+      quickPull.classList.add('hidden');
+      statusText.textContent = 'Error de acceso al archivo (reintente vincular)';
+      fileNameEl.textContent = state.oneDrive.fileName || 'Ninguno';
+      lastSyncEl.textContent = state.oneDrive.lastSyncAt ? Data.formatTimestampSpanish(state.oneDrive.lastSyncAt) : '—';
+      reconnectBox.classList.add('hidden');
+      connectedActions.classList.add('hidden');
+    } else {
+      pillText.textContent = 'OneDrive: Sin conectar';
+      quickPull.classList.add('hidden');
+      statusText.textContent = 'Sin conectar (usando solo almacenamiento local del navegador)';
+      fileNameEl.textContent = 'Ninguno';
+      lastSyncEl.textContent = '—';
+      reconnectBox.classList.add('hidden');
+      connectedActions.classList.add('hidden');
+    }
+
+    if (!support.supported) {
+      noticeBox.classList.remove('hidden');
+      noticeBox.innerHTML = `
+        <strong>⚠️ Contexto requerido para OneDrive automático:</strong><br/>
+        ${escapeHtml(support.message)}<br/>
+        <span>Abra la aplicación desde <strong>https://jhonisalas11-ship-it.github.io/Libro-de-Eventos-Quirama-2027/</strong> (GitHub Pages) en Edge o Chrome para vincular su carpeta de OneDrive.</span>
+      `;
+      btnCreate.disabled = true;
+      btnLink.disabled = true;
+    } else if (global.location.protocol === 'file:') {
+      noticeBox.classList.remove('hidden');
+      noticeBox.innerHTML = `
+        <strong>💡 Recomendación para sincronización entre equipos:</strong><br/>
+        Para evitar bloqueos de seguridad del navegador en <code>file://</code> y recordar automáticamente el archivo entre sesiones, abra la app desde GitHub Pages:<br/>
+        <a href="https://jhonisalas11-ship-it.github.io/Libro-de-Eventos-Quirama-2027/" target="_blank" rel="noopener"><strong>https://jhonisalas11-ship-it.github.io/Libro-de-Eventos-Quirama-2027/</strong></a>
+      `;
+      btnCreate.disabled = false;
+      btnLink.disabled = false;
+    } else {
+      noticeBox.classList.add('hidden');
+      noticeBox.innerHTML = '';
+      btnCreate.disabled = false;
+      btnLink.disabled = false;
+    }
+  }
+
+  function buildSyncPayload() {
+    const payload = Storage.buildBackupPayload(state.salons, state.reservations, state.activeUser);
+    payload.deletedIds = state.oneDrive.deletedIds || {};
+    return payload;
+  }
+
+  async function syncPullFromOneDrive(silent = false) {
+    if (!state.oneDrive.handle || !OneDrive) return false;
+    try {
+      const ok = await OneDrive.ensurePermission(state.oneDrive.handle, 'readwrite');
+      if (!ok) {
+        state.oneDrive.status = 'reconnect';
+        state.oneDrive.savedHandle = state.oneDrive.handle;
+        updateOneDriveUI();
+        if (!silent) showToast('Autorice el acceso al archivo de OneDrive para sincronizar.', 'error');
+        return false;
+      }
+
+      const res = await OneDrive.readFilePayload(state.oneDrive.handle);
+      if (res.empty) {
+        await syncPushToOneDrive(true);
+        return true;
+      }
+
+      const remote = res.payload;
+      const mergedDeleted = { ...state.oneDrive.deletedIds, ...(remote.deletedIds || {}) };
+      state.oneDrive.deletedIds = mergedDeleted;
+
+      if (Array.isArray(remote.salons) && remote.salons.length > 0) {
+        state.salons = remote.salons;
+        Storage.saveSalons(state.salons);
+      }
+
+      state.reservations = OneDrive.mergeReservations(
+        state.reservations,
+        remote.reservations,
+        mergedDeleted
+      );
+      Storage.saveReservations(state.reservations);
+
+      state.oneDrive.status = 'connected';
+      state.oneDrive.fileName = res.fileName;
+      state.oneDrive.lastModified = res.lastModified;
+      state.oneDrive.lastSyncAt = new Date().toISOString();
+      updateOneDriveUI();
+      refreshCurrentView();
+
+      if (!silent) {
+        showToast(`Sincronizado desde OneDrive (${state.reservations.length} reservas).`);
+      }
+      return true;
+    } catch (err) {
+      console.error('Error leyendo archivo OneDrive:', err);
+      state.oneDrive.status = 'error';
+      updateOneDriveUI();
+      if (!silent) showToast(`Error al leer OneDrive: ${err.message}`, 'error');
+      return false;
+    }
+  }
+
+  async function syncPushToOneDrive(silent = false) {
+    if (!state.oneDrive.handle || state.oneDrive.status !== 'connected' || !OneDrive) return false;
+    try {
+      const ok = await OneDrive.ensurePermission(state.oneDrive.handle, 'readwrite');
+      if (!ok) {
+        state.oneDrive.status = 'reconnect';
+        state.oneDrive.savedHandle = state.oneDrive.handle;
+        updateOneDriveUI();
+        return false;
+      }
+
+      // Verificar si otro coordinador modificó el archivo en OneDrive antes de escribir
+      const currentFile = await state.oneDrive.handle.getFile();
+      if (state.oneDrive.lastModified && currentFile.lastModified > state.oneDrive.lastModified) {
+        const remoteRes = await OneDrive.readFilePayload(state.oneDrive.handle);
+        if (!remoteRes.empty && remoteRes.payload) {
+          const mergedDeleted = { ...state.oneDrive.deletedIds, ...(remoteRes.payload.deletedIds || {}) };
+          state.oneDrive.deletedIds = mergedDeleted;
+          state.reservations = OneDrive.mergeReservations(
+            state.reservations,
+            remoteRes.payload.reservations,
+            mergedDeleted
+          );
+          Storage.saveReservations(state.reservations);
+          refreshCurrentView();
+        }
+      }
+
+      const writeRes = await OneDrive.writePayload(state.oneDrive.handle, buildSyncPayload());
+      state.oneDrive.lastModified = writeRes.lastModified;
+      state.oneDrive.fileName = writeRes.fileName;
+      state.oneDrive.lastSyncAt = new Date().toISOString();
+      state.oneDrive.status = 'connected';
+      updateOneDriveUI();
+
+      if (!silent) {
+        showToast(`Cambios guardados en OneDrive (${writeRes.fileName}).`);
+      }
+      return true;
+    } catch (err) {
+      console.error('Error escribiendo archivo OneDrive:', err);
+      state.oneDrive.status = 'error';
+      updateOneDriveUI();
+      if (!silent) showToast(`Error al guardar en OneDrive: ${err.message}`, 'error');
+      return false;
+    }
+  }
+
+  async function connectOneDriveHandle(handle, pushLocalFirst = false) {
+    const granted = await OneDrive.ensurePermission(handle, 'readwrite');
+    if (!granted) {
+      showToast('No se concedió permiso de lectura/escritura sobre el archivo.', 'error');
+      return;
+    }
+    await OneDrive.saveHandle(handle);
+    state.oneDrive.handle = handle;
+    state.oneDrive.savedHandle = handle;
+    state.oneDrive.fileName = handle.name;
+    state.oneDrive.status = 'connected';
+
+    if (pushLocalFirst) {
+      state.oneDrive.lastModified = 0;
+      await syncPushToOneDrive(false);
+    } else {
+      await syncPullFromOneDrive(false);
+    }
+    updateOneDriveUI();
+  }
+
+  async function initOneDriveSync() {
+    if (!OneDrive) return;
+    const support = OneDrive.isSupported();
+    if (!support.supported) {
+      state.oneDrive.status = 'disconnected';
+      updateOneDriveUI();
+      return;
+    }
+
+    const saved = await OneDrive.getSavedHandle();
+    if (saved) {
+      state.oneDrive.savedHandle = saved;
+      const perm = await OneDrive.queryPermission(saved, 'readwrite');
+      if (perm === 'granted') {
+        state.oneDrive.handle = saved;
+        state.oneDrive.fileName = saved.name;
+        state.oneDrive.status = 'connected';
+        await syncPullFromOneDrive(true);
+      } else {
+        state.oneDrive.status = 'reconnect';
+        state.oneDrive.fileName = saved.name;
+      }
+    }
+    updateOneDriveUI();
+
+    // Revisión periódica cada 20s por cambios hechos desde otro PC en OneDrive
+    global.setInterval(async () => {
+      if (state.oneDrive.status !== 'connected' || !state.oneDrive.handle) return;
+      const modalOpen = !document.getElementById('reservationModal').classList.contains('hidden');
+      if (modalOpen) return;
+      try {
+        const f = await state.oneDrive.handle.getFile();
+        if (f.lastModified > state.oneDrive.lastModified) {
+          await syncPullFromOneDrive(true);
+          showToast('Nuevos cambios sincronizados automáticamente desde OneDrive.');
+        }
+      } catch (_) {
+        // Ignorar temporalmente si OneDrive está bloqueando el archivo durante sincronización
+      }
+    }, 20000);
   }
 
   /* =========================================================================
@@ -1528,6 +1797,7 @@
       renderFilterSelects();
       renderBook();
       showToast(`Salón "${name}" agregado al catálogo.`);
+      syncPushToOneDrive(true);
     });
 
     document.getElementById('salonsTableBody').addEventListener('click', (e) => {
@@ -1563,6 +1833,7 @@
         renderFilterSelects();
         if (state.activeModule === 'weekly') renderWeeklyModule(); else renderBook();
         showToast(`Aforos de "${newName}" actualizados.`);
+        syncPushToOneDrive(true);
       } else if (e.target.closest('.cfg-del-salon')) {
         if (state.reservations.some((r) => r.salonId === salonId)) {
           showToast('No se puede eliminar un salón con reservas confirmadas.', 'error');
@@ -1574,6 +1845,7 @@
         renderFilterSelects();
         renderBook();
         showToast(`Salón "${salon.name}" eliminado.`);
+        syncPushToOneDrive(true);
       }
     });
 
@@ -1585,6 +1857,7 @@
       renderFilterSelects();
       if (state.activeModule === 'weekly') renderWeeklyModule(); else renderBook();
       showToast('11 salones oficiales restaurados.');
+      syncPushToOneDrive(true);
     });
 
     // Exportación Libro Diario
@@ -1619,10 +1892,10 @@
           }
           state.reservations = parsed.reservations;
           Storage.saveReservations(state.reservations);
-          renderFilterSelects();
-          if (state.activeModule === 'weekly') renderWeeklyModule(); else renderBook();
+          refreshCurrentView();
           closeModal('backupModal');
           showToast(`Respaldo importado: ${state.reservations.length} reservas cargadas.`);
+          syncPushToOneDrive(true);
         } catch (_) {
           showToast('Archivo JSON inválido.', 'error');
         } finally {
@@ -1640,10 +1913,73 @@
       state.selectedDate = '2027-01-01';
       state.selectedWeekNumber = 1;
       document.getElementById('exactDateInput').value = state.selectedDate;
-      renderFilterSelects();
-      if (state.activeModule === 'weekly') renderWeeklyModule(); else renderBook();
+      refreshCurrentView();
       closeModal('backupModal');
       showToast('Datos de ejemplo restaurados.');
+      syncPushToOneDrive(true);
+    });
+
+    // Eventos Sincronización OneDrive
+    document.getElementById('btnOneDriveSync').addEventListener('click', () => {
+      updateOneDriveUI();
+      openModal('oneDriveModal');
+    });
+
+    document.getElementById('btnOneDriveQuickPull').addEventListener('click', () => {
+      syncPullFromOneDrive(false);
+    });
+
+    document.getElementById('btnOdCreateFile').addEventListener('click', async () => {
+      try {
+        const handle = await OneDrive.pickNewFile();
+        await connectOneDriveHandle(handle, true);
+        closeModal('oneDriveModal');
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          const msg = err.name === 'SecurityError'
+            ? 'El navegador bloqueó el acceso directo desde file://. Abra la app desde GitHub Pages (HTTPS).'
+            : `No se pudo crear el archivo en OneDrive: ${err.message}`;
+          showToast(msg, 'error');
+        }
+      }
+    });
+
+    document.getElementById('btnOdLinkFile').addEventListener('click', async () => {
+      try {
+        const handle = await OneDrive.pickExistingFile();
+        await connectOneDriveHandle(handle, false);
+        closeModal('oneDriveModal');
+      } catch (err) {
+        if (err && err.name !== 'AbortError') {
+          const msg = err.name === 'SecurityError'
+            ? 'El navegador bloqueó el acceso directo desde file://. Abra la app desde GitHub Pages (HTTPS).'
+            : `No se pudo vincular el archivo de OneDrive: ${err.message}`;
+          showToast(msg, 'error');
+        }
+      }
+    });
+
+    document.getElementById('btnOdReconnect').addEventListener('click', async () => {
+      if (!state.oneDrive.savedHandle) return;
+      await connectOneDriveHandle(state.oneDrive.savedHandle, false);
+      closeModal('oneDriveModal');
+    });
+
+    document.getElementById('btnOdPullNow').addEventListener('click', () => syncPullFromOneDrive(false));
+    document.getElementById('btnOdPushNow').addEventListener('click', () => syncPushToOneDrive(false));
+    document.getElementById('btnOdDisconnect').addEventListener('click', async () => {
+      await OneDrive.clearHandle();
+      state.oneDrive = {
+        status: 'disconnected',
+        handle: null,
+        savedHandle: null,
+        fileName: '',
+        lastModified: 0,
+        lastSyncAt: null,
+        deletedIds: {}
+      };
+      updateOneDriveUI();
+      showToast('Archivo de OneDrive desvinculado. Los datos siguen guardados localmente.');
     });
   }
 
@@ -1660,6 +1996,7 @@
     buildModalThreeColumnsHtml();
     renderFilterSelects();
     bindEvents();
+    initOneDriveSync();
     const urlTab = new URLSearchParams(global.location.search).get('tab');
     if (urlTab === 'weekly') {
       switchModule('weekly');

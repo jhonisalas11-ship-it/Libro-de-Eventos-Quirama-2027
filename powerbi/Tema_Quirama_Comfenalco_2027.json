@@ -1,0 +1,140 @@
+{
+  "name": "Recinto Quirama - Comfenalco Antioquia 2027",
+  "dataColors": [
+    "#006847",
+    "#8DC63F",
+    "#B4A7D6",
+    "#D99B82",
+    "#0F3D2E",
+    "#DC2626",
+    "#475569",
+    "#166534"
+  ],
+  "background": "#F1F5F9",
+  "foreground": "#0F172A",
+  "tableAccent": "#006847",
+  "good": "#166534",
+  "neutral": "#475569",
+  "bad": "#DC2626",
+  "maximum": "#006847",
+  "center": "#8DC63F",
+  "minimum": "#D9EAD3",
+  "textClasses": {
+    "callout": {
+      "fontSize": 24,
+      "fontFace": "Segoe UI",
+      "color": "#006847"
+    },
+    "title": {
+      "fontSize": 14,
+      "fontFace": "Segoe UI Semibold",
+      "color": "#006847"
+    },
+    "header": {
+      "fontSize": 11,
+      "fontFace": "Segoe UI Semibold",
+      "color": "#0F172A"
+    },
+    "label": {
+      "fontSize": 10,
+      "fontFace": "Segoe UI",
+      "color": "#475569"
+    }
+  },
+  "visualStyles": {
+    "*": {
+      "*": {
+        "background": [
+          {
+            "color": { "solid": { "color": "#FFFFFF" } },
+            "transparency": 0
+          }
+        ],
+        "border": [
+          {
+            "show": true,
+            "color": { "solid": { "color": "#CBD5E1" } },
+            "radius": 6
+          }
+        ],
+        "visualHeader": [
+          {
+            "background": { "solid": { "color": "#FFFFFF" } },
+            "foreground": { "solid": { "color": "#006847" } }
+          }
+        ]
+      }
+    },
+    "card": {
+      "*": {
+        "categoryLabels": [
+          {
+            "show": true,
+            "color": { "solid": { "color": "#475569" } },
+            "fontSize": 10
+          }
+        ],
+        "labels": [
+          {
+            "color": { "solid": { "color": "#006847" } },
+            "fontSize": 24
+          }
+        ]
+      }
+    },
+    "pivotTable": {
+      "*": {
+        "columnHeaders": [
+          {
+            "backColor": { "solid": { "color": "#B4A7D6" } },
+            "fontColor": { "solid": { "color": "#0F172A" } },
+            "fontFamily": "Segoe UI",
+            "fontSize": 10
+          }
+        ],
+        "rowHeaders": [
+          {
+            "backColor": { "solid": { "color": "#B4A7D6" } },
+            "fontColor": { "solid": { "color": "#0F172A" } },
+            "fontFamily": "Segoe UI",
+            "fontSize": 10
+          }
+        ],
+        "total": [
+          {
+            "backColor": { "solid": { "color": "#D9D2E9" } },
+            "fontColor": { "solid": { "color": "#0F172A" } }
+          }
+        ],
+        "grid": [
+          {
+            "gridVertical": true,
+            "gridHorizontal": true,
+            "gridVerticalColor": { "solid": { "color": "#94A3B8" } },
+            "gridHorizontalColor": { "solid": { "color": "#94A3B8" } }
+          }
+        ]
+      }
+    },
+    "tableEx": {
+      "*": {
+        "columnHeaders": [
+          {
+            "backColor": { "solid": { "color": "#D9EAD3" } },
+            "fontColor": { "solid": { "color": "#0F3D2E" } },
+            "fontFamily": "Segoe UI",
+            "fontSize": 10
+          }
+        ],
+        "grid": [
+          {
+            "gridVertical": true,
+            "gridHorizontal": true,
+            "gridVerticalColor": { "solid": { "color": "#CBD5E1" } },
+            "gridHorizontalColor": { "solid": { "color": "#CBD5E1" } }
+          }
+        ]
+      }
+    }
+  }
+}
